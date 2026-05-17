@@ -1,0 +1,53 @@
+name: Build Real APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      appName:
+        description: 'Name of the App'
+        required: true
+        default: 'My Web App'
+      appUrl:
+        description: 'https://sbbs.rf.gd/'
+        required: true
+        default: 'https://example.com'
+
+jobs:
+  build:
+    name: Generate APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Cordova (App Builder)
+        run: npm install -g cordova
+
+      - name: Create Android Project
+        run: |
+          cordova create app com.webtoapp.generated "${{ github.event.inputs.appName }}"
+          cd app
+          # Replace default index with User's URL
+          sed -i 's|<content src="index.html" />|<content src="${{ github.event.inputs.appUrl }}" />\n    <allow-navigation href="*" />|g' config.xml
+          # Add Android Support
+          cordova platform add android
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Compile and Build APK
+        run: |
+          cd app
+          cordova build android
+
+      - name: Upload APK File
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.appName }}-APK
+          path: app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
